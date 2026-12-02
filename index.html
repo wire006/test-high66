@@ -22,22 +22,24 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
 button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
 #top{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 14px 8px;background:linear-gradient(rgba(0,0,0,.55),transparent)}
-#top h1{font-size:15px;font-weight:600;margin:0;flex:1;letter-spacing:.02em}
 .chip{padding:0 14px;border-radius:22px;background:rgba(0,0,0,.45);border:1px solid var(--line);font-size:14px;white-space:nowrap}
-#aim{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);display:grid;justify-items:center;pointer-events:none}
-#aim svg{width:150px;height:150px;filter:drop-shadow(0 0 2px rgba(0,0,0,.9));color:#fff;transition:color .2s}
+/* 十字は必ず画面の中央＝映像の中心＝カメラの光軸に置く。ずらすと角度がその分ずれる */
+#aim{position:fixed;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;pointer-events:none}
+#aim svg{width:120px;height:120px;display:block;filter:drop-shadow(0 0 2px rgba(0,0,0,.9));color:#fff;transition:color .2s}
 #aim.stable svg{color:var(--ok)}
-#read{margin-top:6px;text-align:center;text-shadow:0 1px 4px #000}
+#read{position:fixed;left:0;right:0;bottom:calc(50% + 64px);text-align:center;text-shadow:0 1px 4px #000;pointer-events:none}
 #read b{display:block;font-size:46px;line-height:1.05;font-weight:600}
 #read span{font-size:13px;color:#ddd}
-#panel{position:fixed;left:0;right:0;bottom:0;max-height:56vh;overflow-y:auto;background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom) + 14px)}
-.steps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
-.step{display:flex;justify-content:space-between;align-items:center;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);text-align:left}
-.step span{font-size:14px;color:var(--dim)}
+#panel{position:fixed;left:0;right:0;bottom:0;max-height:calc(50% - 66px);overflow-y:auto;background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom) + 14px)}
+#panel.done{max-height:75%}
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body[data-mode=two] .steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+.step{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:6px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);text-align:left}
+.step span,.step label{font-size:13px;color:var(--dim);white-space:nowrap}
 .step b{font-size:18px;font-weight:600}
 .step.on{border-color:var(--acc);background:rgba(255,91,46,.12)}
 .step.on span{color:var(--ink)}
-#hint{margin:10px 2px;font-size:15px;color:#d8d8d2;min-height:1.5em}
+#hint{margin:8px 2px;font-size:15px;color:#d8d8d2;min-height:1.5em}
 #hint.warn{color:#ffb199}
 .primary{width:100%;min-height:56px;border-radius:14px;background:var(--acc);color:#fff;font-size:18px;font-weight:700}
 .primary:disabled{opacity:.55}
@@ -70,6 +72,15 @@ input[type=number]{font-size:16px;min-height:44px;padding:0 10px;border-radius:1
 #start svg{width:100%;height:100%}
 .note{font-size:13px!important;color:var(--dim)!important}
 [hidden]{display:none!important}
+.seg{flex:1;max-width:190px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px;padding:3px;border-radius:22px;background:rgba(0,0,0,.45);border:1px solid var(--line)}
+.seg button{min-height:38px;border-radius:19px;font-size:14px;color:var(--dim);white-space:nowrap}
+.seg button[aria-pressed=true]{background:rgba(255,255,255,.15);color:var(--ink);font-weight:600}
+.dcell{gap:2px}
+.dcell div{display:flex;align-items:baseline;gap:4px;width:100%}
+#dIn{min-height:30px;padding:0 6px;border-radius:8px;font-weight:600}
+#read #eDiff{display:block;margin-top:2px;font-size:15px;color:var(--ok);font-weight:600;min-height:1.4em}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
+body[data-mode=foot] .only-two,body[data-mode=two] .only-foot{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -77,69 +88,81 @@ input[type=number]{font-size:16px;min-height:44px;padding:0 10px;border-radius:1
 <video id="vid" playsinline muted autoplay></video>
 
 <header id="top">
-  <h1>地上高メーター</h1>
+  <div class="seg" role="group" aria-label="計測方法">
+    <button id="mTwo">2地点法</button>
+    <button id="mFoot">根元法</button>
+  </div>
   <button class="chip" id="hBtn">カメラ高 <span id="hVal">1.50</span> m</button>
   <button class="chip" id="calBtn">校正</button>
 </header>
 
 <div id="aim">
-  <svg viewBox="0 0 150 150" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+  <svg viewBox="10 10 130 130" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
     <circle cx="75" cy="75" r="44"/>
     <path d="M75 6v52M75 92v52M6 75h52M92 75h52"/>
     <circle cx="75" cy="75" r="2.5" fill="currentColor" stroke="none"/>
   </svg>
-  <div id="read"><b id="eVal">--.-°</b><span id="eLab">センサー待機中</span></div>
 </div>
+<div id="read"><b id="eVal">--.-°</b><span id="eLab">センサー待機中</span><span id="eDiff"></span></div>
 
 <section id="panel">
   <div class="steps">
-    <button class="step on" id="sB"><span>① 根元 β</span><b id="vB">—</b></button>
-    <button class="step" id="sA"><span>② 対象 α</span><b id="vA">—</b></button>
+    <button class="step on" id="s1"><span id="l1">①</span><b id="v1">—</b></button>
+    <button class="step" id="s2"><span id="l2">②</span><b id="v2">—</b></button>
+    <div class="step dcell only-two"><label for="dIn">移動距離 d</label><div><input type="number" id="dIn" inputmode="decimal" step="0.1" min="0.1"><span>m</span></div></div>
   </div>
-  <p id="hint">対象の<b>真下の地面</b>に十字を合わせて記録します</p>
-  <button class="primary" id="cap">根元を記録</button>
+  <p id="hint"></p>
+  <button class="primary" id="cap">記録</button>
   <div id="res" hidden>
     <div class="big"><span id="rH">0.00</span><small>m</small></div>
-    <div class="sub"><span>水平距離 <b id="rD">0.0 m</b></span><span>角度±0.5°で <b id="rE">±0.00 m</b></span></div>
+    <div class="sub"><span><span id="rDl">水平距離</span> <b id="rD">0.0 m</b></span><span class="only-two">角度の差 <b id="rX">0.0°</b></span><span>角度±0.5°で <b id="rE">±0.00 m</b></span></div>
     <div class="row"><button class="ghost" id="save">履歴に保存</button><button class="ghost" id="again">やり直す</button></div>
   </div>
   <details id="hist"><summary>履歴（<span id="hN">0</span>件）</summary>
     <ol id="hList"></ol>
     <div class="row"><button class="ghost" id="copy">表形式でコピー</button></div>
   </details>
-  <details><summary>角度を手入力して計算</summary>
-    <div class="grid3">
+  <details id="manD"><summary>角度を手入力して計算</summary>
+    <div class="grid2">
       <label>カメラ高 h (m)<input type="number" id="mH" inputmode="decimal" step="0.01" value="1.50"></label>
-      <label>根元の俯角 β (°)<input type="number" id="mB" inputmode="decimal" step="0.1" value="20"></label>
-      <label>対象の仰角 α (°)<input type="number" id="mA" inputmode="decimal" step="0.1" value="35"></label>
+      <label class="only-two">移動距離 d (m)<input type="number" id="mD" inputmode="decimal" step="0.1" value="20"></label>
+      <label class="only-two">地点1の仰角 α₁ (°)<input type="number" id="mA1" inputmode="decimal" step="0.1" value="52.1"></label>
+      <label class="only-two">地点2の仰角 α₂ (°)<input type="number" id="mA2" inputmode="decimal" step="0.1" value="75.4"></label>
+      <label class="only-foot">根元の俯角 β (°)<input type="number" id="mB" inputmode="decimal" step="0.1" value="20"></label>
+      <label class="only-foot">対象の仰角 α (°)<input type="number" id="mA" inputmode="decimal" step="0.1" value="35"></label>
     </div>
     <div id="mOut"></div>
   </details>
 </section>
 
 <div id="start">
-  <h2>角度2つで地上高を測る</h2>
+  <h2>角度で地上高を測る</h2>
+  <p>クレーン先端のように<b>真下の地面が分からない高い点</b>は「2地点法」で測ります。クレーンまでの距離を測る必要はありません。</p>
   <div class="fig">
     <svg viewBox="0 0 320 180" fill="none" font-size="12" font-family="inherit">
-      <line x1="10" y1="160" x2="310" y2="160" stroke="#6d706a" stroke-width="2"/>
-      <line x1="46" y1="160" x2="46" y2="104" stroke="#a3a69f" stroke-width="2"/>
-      <circle cx="46" cy="100" r="5" fill="#ff5b2e"/>
-      <line x1="46" y1="100" x2="262" y2="100" stroke="#6d706a" stroke-dasharray="3 4"/>
-      <line x1="46" y1="100" x2="262" y2="34" stroke="#f2f1ec" stroke-width="1.5"/>
-      <line x1="46" y1="100" x2="262" y2="160" stroke="#f2f1ec" stroke-width="1.5"/>
-      <line x1="262" y1="160" x2="262" y2="34" stroke="#ff5b2e" stroke-width="3"/>
-      <circle cx="262" cy="34" r="5" fill="#ff5b2e"/>
-      <path d="M96 100 A50 50 0 0 0 94 85" stroke="#f2f1ec"/>
-      <path d="M96 100 A50 50 0 0 1 94 113" stroke="#f2f1ec"/>
-      <text x="102" y="92" fill="#f2f1ec">α</text>
-      <text x="102" y="118" fill="#f2f1ec">β</text>
-      <text x="26" y="136" fill="#a3a69f">h</text>
-      <text x="272" y="102" fill="#ff5b2e" font-size="16" font-weight="700">H</text>
-      <text x="150" y="176" fill="#a3a69f">水平距離 D = h / tan β</text>
+      <line x1="6" y1="150" x2="314" y2="150" stroke="#6d706a" stroke-width="2"/>
+      <line x1="30" y1="150" x2="30" y2="112" stroke="#a3a69f" stroke-width="2"/>
+      <line x1="110" y1="150" x2="110" y2="112" stroke="#a3a69f" stroke-width="2"/>
+      <line x1="30" y1="108" x2="290" y2="108" stroke="#6d706a" stroke-dasharray="3 4"/>
+      <line x1="30" y1="108" x2="290" y2="24" stroke="#f2f1ec" stroke-width="1.5"/>
+      <line x1="110" y1="108" x2="290" y2="24" stroke="#f2f1ec" stroke-width="1.5"/>
+      <line x1="290" y1="150" x2="290" y2="24" stroke="#ff5b2e" stroke-width="3"/>
+      <circle cx="30" cy="108" r="5" fill="#ff5b2e"/>
+      <circle cx="110" cy="108" r="5" fill="#ff5b2e"/>
+      <circle cx="290" cy="24" r="5" fill="#ff5b2e"/>
+      <path d="M64 108 A34 34 0 0 0 62.4 97.6" stroke="#f2f1ec"/>
+      <path d="M144 108 A34 34 0 0 0 140.8 93.6" stroke="#f2f1ec"/>
+      <text x="67" y="105" fill="#f2f1ec">α₁</text>
+      <text x="147" y="104" fill="#f2f1ec">α₂</text>
+      <text x="16" y="136" fill="#a3a69f">h</text>
+      <text x="298" y="96" fill="#ff5b2e" font-size="16" font-weight="700">H</text>
+      <path d="M30 162h80M30 157v10M110 157v10" stroke="#a3a69f"/>
+      <text x="40" y="177" fill="#a3a69f">d（巻尺などで測る）</text>
     </svg>
   </div>
-  <p>① 対象の<b>真下の地面</b>（根元）を狙って俯角βを記録 → ② 測りたい点を狙って仰角αを記録。カメラの高さhがわかれば、距離を測らなくても<br><b>H = h × (1 + tan α / tan β)</b> で地上高が出ます。</p>
-  <p class="note">地面が平らで、根元と自分の立ち位置が同じ高さであることが前提です。根元の俯角が10〜45°くらいになる位置から測ると誤差が小さくなります。</p>
+  <p>① 地点1で先端を狙って仰角α₁を記録 → ② 先端の真下に向かって<b>まっすぐ</b>d m移動し、もう一度先端を狙ってα₂を記録。<br><b>H = h + d ÷ |1/tan α₁ − 1/tan α₂|</b></p>
+  <p class="note">撮影者とクレーンが同じ高さの平らな地面にいること、2回の記録のあいだクレーンが動かないことが前提です。α₁とα₂の差が<b>15°以上</b>つくように移動すると誤差が小さくなります（目安：先端の高さの半分くらいの距離）。</p>
+  <p class="note">近くの対象で真下の地面がはっきり見えるときは「根元法」も使えます（根元の俯角βと対象の仰角αから計算）。遠い対象ではβが小さくなり、誤差が大きくなります。</p>
   <p class="note" id="secNote" hidden>このページはHTTPSで開かれていないため、カメラと傾きセンサーが使えません。HTTPSのURLで開いてください。</p>
   <button class="primary" id="go">カメラとセンサーを許可して開始</button>
   <button class="ghost" id="manual">手入力だけ使う</button>
@@ -172,10 +195,28 @@ const store = {
 const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-let h = store.get('h', 1.5), off = store.get('off', 0), hist = store.get('hist', []);
+// 計測方法ごとの表示。rec[0], rec[1] の意味は方法で変わる
+//   two : rec[0]=地点1の仰角α₁, rec[1]=地点2の仰角α₂
+//   foot: rec[0]=根元の俯角β,  rec[1]=対象の仰角α
+const MODES = {
+  two: {
+    n: '2地点法', l: ['① 地点1 α₁', '② 地点2 α₂'], cap: ['地点1で先端を記録', '地点2で先端を記録'],
+    hint: ['<b>地点1</b>でクレーン先端に十字を合わせて記録します',
+           '先端の真下に向かって<b>まっすぐ移動</b>し、<b>地点2</b>で先端を記録します。移動した距離は d に入れます']
+  },
+  foot: {
+    n: '根元法', l: ['① 根元 β', '② 対象 α'], cap: ['根元を記録', '対象を記録'],
+    hint: ['対象の<b>真下の地面</b>に十字を合わせて記録します', '測りたい点に十字を合わせて記録します']
+  }
+};
+
+let h = store.get('h', 1.5), off = store.get('off', 0), d = store.get('d', 20);
+let mode = store.get('mode', 'two'); if (!MODES[mode]) mode = 'two';
+// 旧形式（根元法のみ）の履歴を読み替える
+let hist = store.get('hist', []).map(r => r.m ? r : { m: 'foot', H: r.H, D: r.D, p: r.b, q: r.a, h: r.h, t: r.t });
 let buf = [];            // 直近1.5秒の生の仰角 {t,e}
-let stepNow = 'B';       // 'B'=根元, 'A'=対象
-let bRec = null, aRec = null, last = null, busy = false;
+let rec = [null, null], step = 0, last = null, busy = false;
+const M = () => MODES[mode];
 
 // 背面カメラ光軸の仰角：端末z軸の鉛直成分から計算（alpha=方位に依存しない）
 function onOri(ev){
@@ -194,20 +235,33 @@ function stats(ms){
 }
 const sample = ms => new Promise(r => setTimeout(() => r(stats(ms)), ms));
 
-function calc(hh, a, b){
-  if (!(b > 0) || !(b < 90) || !(a < 90) || !(a > -90) || !(hh > 0)) return null;
-  const D = hh / Math.tan(rad(b));
-  return { H: hh + D * Math.tan(rad(a)), D };
-}
-function errOf(hh, a, b, d){
-  const base = calc(hh, a, b); if (!base) return NaN;
-  let m = 0;
-  for (const da of [-d, 0, d]) for (const db of [-d, 0, d]) {
-    const r = calc(hh, a + da, b + db); if (r) m = Math.max(m, Math.abs(r.H - base.H));
+// 戻り値 {H: 地上高, D: 水平距離}。2地点法のDは地点2から先端の真下まで
+function calc(m, hh, dd, p, q){
+  if (!(hh > 0)) return null;
+  if (m === 'foot'){
+    const b = p, a = q;
+    if (!(b > 0) || !(b < 90) || !(a < 90) || !(a > -90)) return null;
+    const D = hh / Math.tan(rad(b));
+    return { H: hh + D * Math.tan(rad(a)), D };
   }
-  return m;
+  // 2地点法：D1 = (H−h)/tan α₁, D2 = (H−h)/tan α₂, |D1 − D2| = d
+  if (!(dd > 0) || !(p > 0) || !(p < 90) || !(q > 0) || !(q < 90)) return null;
+  const k = Math.abs(1 / Math.tan(rad(p)) - 1 / Math.tan(rad(q)));
+  if (!(k > 1e-6)) return null;
+  const dh = dd / k;
+  return { H: hh + dh, D: dh / Math.tan(rad(q)) };
 }
-const fm = v => Math.abs(v) >= 100 ? v.toFixed(1) : v.toFixed(2);
+function errOf(m, hh, dd, p, q, e){
+  const base = calc(m, hh, dd, p, q); if (!base) return NaN;
+  let mx = 0;
+  for (const dp of [-e, 0, e]) for (const dq of [-e, 0, e]) {
+    const r = calc(m, hh, dd, p + dp, q + dq);
+    if (!r) return Infinity;
+    mx = Math.max(mx, Math.abs(r.H - base.H));
+  }
+  return mx;
+}
+const fm = v => !isFinite(v) ? '∞' : Math.abs(v) >= 100 ? v.toFixed(1) : v.toFixed(2);
 
 // ライブ表示
 let lastSeen = 0;
@@ -218,6 +272,9 @@ function loop(){
     $('eVal').textContent = Math.abs(e).toFixed(1) + '°';
     $('eLab').textContent = e >= 0 ? '仰角（水平より上）' : '俯角（水平より下）';
     $('aim').classList.toggle('stable', !!s2 && s2.sd < 0.15);
+    // 2地点法：地点2で狙っているとき、α₁との差を出して移動距離の目安にする
+    const o = rec[1 - step];
+    $('eDiff').textContent = mode === 'two' && !last && o != null ? (step ? 'α₁' : 'α₂') + 'との差 ' + Math.abs(e - o).toFixed(1) + '°' : '';
     lastSeen = performance.now();
   } else if (lastSeen && performance.now() - lastSeen > 2000){
     $('eLab').textContent = 'センサーの値が止まっています';
@@ -227,81 +284,123 @@ function loop(){
 
 function setHint(t, warn){ $('hint').innerHTML = t; $('hint').classList.toggle('warn', !!warn); }
 function render(){
+  document.body.dataset.mode = mode;
+  $('mTwo').setAttribute('aria-pressed', mode === 'two');
+  $('mFoot').setAttribute('aria-pressed', mode === 'foot');
   $('hVal').textContent = h.toFixed(2);
-  $('vB').textContent = bRec == null ? '—' : bRec.toFixed(1) + '°';
-  $('vA').textContent = aRec == null ? '—' : aRec.toFixed(1) + '°';
-  $('sB').classList.toggle('on', stepNow === 'B' && !last);
-  $('sA').classList.toggle('on', stepNow === 'A' && !last);
+  for (const i of [0, 1]){
+    $('l' + (i + 1)).textContent = M().l[i];
+    $('v' + (i + 1)).textContent = rec[i] == null ? '—' : rec[i].toFixed(1) + '°';
+    $('s' + (i + 1)).classList.toggle('on', step === i && !last);
+  }
   $('cap').hidden = !!last;
   $('res').hidden = !last;
-  if (!busy) $('cap').textContent = stepNow === 'B' ? '根元を記録' : '対象を記録';
+  $('panel').classList.toggle('done', !!last);
+  if (!busy) $('cap').textContent = M().cap[step];
 }
-function showResult(){
-  const r = calc(h, aRec, bRec);
-  if (!r){ setHint('計算できない角度です。やり直してください。', true); return; }
-  last = { H: r.H, D: r.D, a: aRec, b: bRec, h, t: Date.now() };
+function showResult(extra){
+  const [p, q] = rec;
+  if (mode === 'two' && Math.abs(p - q) < 1){
+    last = null; render();
+    setHint('地点1と地点2の角度の差が1°未満で計算できません。先端に向かってもっと移動して、②を撮り直してください。', true);
+    return;
+  }
+  const r = calc(mode, h, d, p, q);
+  if (!r){ last = null; render(); setHint(mode === 'two' && !(d > 0) ? '移動距離 d を入れてください。' : '計算できない角度です。やり直してください。', true); return; }
+  last = { m: mode, H: r.H, D: r.D, p, q, h, d: mode === 'two' ? d : null, t: Date.now() };
   $('rH').textContent = fm(r.H);
+  $('rDl').textContent = mode === 'two' ? '地点2から真下まで' : '水平距離';
   $('rD').textContent = r.D.toFixed(1) + ' m';
-  $('rE').textContent = '±' + fm(errOf(h, aRec, bRec, 0.5)) + ' m';
+  $('rX').textContent = Math.abs(p - q).toFixed(1) + '°';
+  $('rE').textContent = '±' + fm(errOf(mode, h, d, p, q, 0.5)) + ' m';
   const w = [];
-  if (bRec < 5) w.push('根元の俯角が5°未満です。遠すぎるので近づくと精度が上がります。');
-  if (bRec > 60) w.push('根元の俯角が大きすぎます。少し離れると精度が上がります。');
-  if (aRec > 70) w.push('対象を見上げる角度が急すぎます。少し離れると精度が上がります。');
-  if (r.H < 0) w.push('対象が地面より下と計算されました。狙う順番を確認してください。');
-  setHint(w.length ? w.join('<br>') : '計測完了。カメラ高 ' + h.toFixed(2) + ' m で計算しています。', w.length > 0);
+  if (mode === 'two'){
+    const diff = Math.abs(p - q);
+    if (diff < 5) w.push('角度の差が5°未満で、誤差が大きくなります。移動距離を長くしてください。');
+    else if (diff < 15) w.push('角度の差が15°未満です。もっと移動すると精度が上がります。');
+    if (Math.max(p, q) > 75) w.push('見上げる角度が75°を超えています。もう少し離れた位置から測ると精度が上がります。');
+  } else {
+    if (p < 5) w.push('根元の俯角が5°未満です。遠い対象は「2地点法」のほうが正確です。');
+    if (p > 60) w.push('根元の俯角が大きすぎます。少し離れると精度が上がります。');
+    if (q > 70) w.push('対象を見上げる角度が急すぎます。少し離れると精度が上がります。');
+    if (r.H < 0) w.push('対象が地面より下と計算されました。狙う順番を確認してください。');
+  }
+  if (extra) w.unshift(extra);
+  const ok = mode === 'two'
+    ? '計測完了。カメラ高 ' + h.toFixed(2) + ' m・移動距離 ' + d.toFixed(1) + ' m で計算しています。'
+    : '計測完了。カメラ高 ' + h.toFixed(2) + ' m で計算しています。';
+  setHint(w.length ? w.join('<br>') : ok, w.length > 0);
   render();
 }
 
 async function capture(){
   if (busy) return;
   if (!buf.length){ setHint('傾きセンサーの値がありません。手入力で計算してください。', true); return; }
+  const i = step;
   busy = true; $('cap').disabled = true; $('cap').textContent = '静止して計測中…';
   const s = await sample(800);
   busy = false; $('cap').disabled = false;
   if (!s){ render(); setHint('値を取得できませんでした。もう一度押してください。', true); return; }
-  const e = s.m - off, shaky = s.sd > 0.4;
-  if (stepNow === 'B'){
-    if (-e < 0.5){ render(); setHint('根元は水平より<b>下</b>を狙ってください（現在 ' + (e >= 0 ? '仰角' : '俯角') + ' ' + Math.abs(e).toFixed(1) + '°）', true); return; }
-    bRec = -e; stepNow = 'A';
-    if (aRec != null){ showResult(); return; }
-    render();
-    setHint((shaky ? '少しブレていました（±' + s.sd.toFixed(1) + '°）。気になれば①を押して撮り直せます。<br>' : '') + '次に、測りたい点に十字を合わせて記録します', shaky);
-  } else {
-    aRec = e;
-    if (bRec == null){ stepNow = 'B'; render(); setHint('次に、対象の<b>真下の地面</b>を記録します'); return; }
-    showResult();
-    if (shaky) setHint('少しブレていました（±' + s.sd.toFixed(1) + '°）。必要なら②を押して撮り直してください。', true);
+  const e = s.m - off, now = (e >= 0 ? '仰角' : '俯角') + ' ' + Math.abs(e).toFixed(1) + '°';
+  let v = e;
+  if (mode === 'foot' && i === 0){
+    if (-e < 0.5){ render(); setHint('根元は水平より<b>下</b>を狙ってください（現在 ' + now + '）', true); return; }
+    v = -e;
+  } else if (mode === 'two' && e < 0.5){
+    render(); setHint('先端は水平より<b>上</b>を狙ってください（現在 ' + now + '）', true); return;
   }
+  rec[i] = v;
+  const shake = s.sd > 0.4 ? '少しブレていました（±' + s.sd.toFixed(1) + '°）。必要なら' + (i ? '②' : '①') + 'を押して撮り直してください。' : '';
+  if (rec[1 - i] != null){ showResult(shake); return; }
+  step = 1 - i; render();
+  setHint((shake ? shake + '<br>' : '') + M().hint[step], !!shake);
 }
 
 function reset(){
-  bRec = aRec = last = null; stepNow = 'B'; render();
-  setHint('対象の<b>真下の地面</b>に十字を合わせて記録します');
+  rec = [null, null]; last = null; step = 0; render();
+  setHint(M().hint[0]);
 }
-function pick(st){
+function pick(i){
   if (busy) return;
-  last = null; stepNow = st;
-  if (st === 'B') bRec = null; else aRec = null;
-  render();
-  setHint(st === 'B' ? '対象の<b>真下の地面</b>に十字を合わせて記録します' : '測りたい点に十字を合わせて記録します');
+  last = null; step = i; rec[i] = null;
+  render(); setHint(M().hint[i]);
+}
+function setMode(m){
+  if (busy || m === mode) return;
+  mode = m; store.set('mode', mode);
+  reset(); manual();
 }
 
 function renderHist(){
   $('hN').textContent = hist.length;
   $('hList').innerHTML = hist.map((r, i) => {
-    const d = new Date(r.t);
-    const ds = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    const dt = new Date(r.t);
+    const ds = (dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0');
+    const ang = r.m === 'two'
+      ? 'α₁ ' + r.p.toFixed(1) + '° α₂ ' + r.q.toFixed(1) + '° d ' + r.d.toFixed(1) + ' m'
+      : 'β ' + r.p.toFixed(1) + '° α ' + r.q.toFixed(1) + '°';
     return '<li><b>' + esc(fm(r.H)) + ' m</b><button class="x" data-i="' + i + '" aria-label="削除">✕</button>' +
-      '<small>' + esc(ds) + ' ・ 距離 ' + esc(r.D.toFixed(1)) + ' m ・ α ' + esc(r.a.toFixed(1)) + '° β ' + esc(r.b.toFixed(1)) + '° h ' + esc(r.h.toFixed(2)) + '</small></li>';
+      '<small>' + esc(ds) + ' ・ ' + esc(MODES[r.m].n) + ' ・ 距離 ' + esc(r.D.toFixed(1)) + ' m ・ ' + esc(ang) + ' ・ h ' + esc(r.h.toFixed(2)) + '</small></li>';
   }).join('') || '<li><small>まだありません</small></li>';
 }
 
 function manual(){
-  const hh = parseFloat($('mH').value), b = parseFloat($('mB').value), a = parseFloat($('mA').value);
-  const r = calc(hh, a, b);
+  const hh = parseFloat($('mH').value);
+  let r, e;
+  if (mode === 'two'){
+    const dd = parseFloat($('mD').value), a1 = parseFloat($('mA1').value), a2 = parseFloat($('mA2').value);
+    r = Math.abs(a1 - a2) >= 1 ? calc('two', hh, dd, a1, a2) : null;
+    if (r) e = errOf('two', hh, dd, a1, a2, 0.5);
+  } else {
+    const b = parseFloat($('mB').value), a = parseFloat($('mA').value);
+    r = calc('foot', hh, 0, b, a);
+    if (r) e = errOf('foot', hh, 0, b, a, 0.5);
+  }
   $('mOut').innerHTML = r
-    ? '地上高 <b style="font-size:22px">' + fm(r.H) + ' m</b> ・ 水平距離 ' + r.D.toFixed(1) + ' m ・ ±0.5°で ±' + fm(errOf(hh, a, b, 0.5)) + ' m'
-    : '<span style="color:#ffb199">h &gt; 0、0 &lt; β &lt; 90、−90 &lt; α &lt; 90 で入力してください</span>';
+    ? '地上高 <b style="font-size:22px">' + fm(r.H) + ' m</b> ・ ' + (mode === 'two' ? '地点2から真下まで ' : '水平距離 ') + r.D.toFixed(1) + ' m ・ ±0.5°で ±' + fm(e) + ' m'
+    : '<span style="color:#ffb199">' + (mode === 'two'
+      ? 'h &gt; 0、d &gt; 0、0 &lt; α₁, α₂ &lt; 90 で、α₁とα₂の差が1°以上になるように入力してください'
+      : 'h &gt; 0、0 &lt; β &lt; 90、−90 &lt; α &lt; 90 で入力してください') + '</span>';
 }
 
 // シート
@@ -337,10 +436,18 @@ async function start(){
 }
 
 $('go').addEventListener('click', start);
-$('manual').addEventListener('click', () => { $('start').hidden = true; $('hist').open = false; document.querySelectorAll('details')[1].open = true; manual(); });
+$('manual').addEventListener('click', () => { $('start').hidden = true; $('hist').open = false; $('manD').open = true; manual(); });
 $('cap').addEventListener('click', capture);
-$('sB').addEventListener('click', () => pick('B'));
-$('sA').addEventListener('click', () => pick('A'));
+$('s1').addEventListener('click', () => pick(0));
+$('s2').addEventListener('click', () => pick(1));
+$('mTwo').addEventListener('click', () => setMode('two'));
+$('mFoot').addEventListener('click', () => setMode('foot'));
+$('dIn').addEventListener('input', () => {
+  const v = parseFloat($('dIn').value);
+  if (!(v > 0 && v < 1000)) return;
+  d = v; store.set('d', d);
+  if (rec[0] != null && rec[1] != null) showResult();
+});
 $('again').addEventListener('click', reset);
 $('save').addEventListener('click', () => {
   if (!last) return;
@@ -352,19 +459,19 @@ $('hList').addEventListener('click', e => {
   hist.splice(+b.dataset.i, 1); store.set('hist', hist); renderHist();
 });
 $('copy').addEventListener('click', async () => {
-  const rows = ['日時\t地上高(m)\t水平距離(m)\tα(°)\tβ(°)\th(m)'].concat(hist.map(r =>
-    [new Date(r.t).toLocaleString('ja-JP'), r.H.toFixed(2), r.D.toFixed(2), r.a.toFixed(2), r.b.toFixed(2), r.h.toFixed(2)].join('\t')));
+  const rows = ['日時\t方法\t地上高(m)\t水平距離(m)\tβ または α₁(°)\tα または α₂(°)\t移動距離d(m)\tカメラ高h(m)'].concat(hist.map(r =>
+    [new Date(r.t).toLocaleString('ja-JP'), MODES[r.m].n, r.H.toFixed(2), r.D.toFixed(2), r.p.toFixed(2), r.q.toFixed(2), r.d == null ? '' : r.d.toFixed(2), r.h.toFixed(2)].join('\t')));
   try{ await navigator.clipboard.writeText(rows.join('\n')); $('copy').textContent = 'コピーしました'; }
   catch(e){ $('copy').textContent = 'コピーできませんでした'; }
   setTimeout(() => { $('copy').textContent = '表形式でコピー'; }, 1500);
 });
-['mH', 'mB', 'mA'].forEach(id => $(id).addEventListener('input', manual));
+['mH', 'mD', 'mA1', 'mA2', 'mB', 'mA'].forEach(id => $(id).addEventListener('input', manual));
 $('hBtn').addEventListener('click', () => openSheet('h'));
 $('calBtn').addEventListener('click', () => openSheet('cal'));
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet') || e.target.hasAttribute('data-close')) closeSheet(); });
 $('hOk').addEventListener('click', () => {
   const v = parseFloat($('hIn').value);
-  if (v > 0 && v < 20){ h = v; store.set('h', h); $('mH').value = h.toFixed(2); if (bRec != null && aRec != null) showResult(); render(); manual(); }
+  if (v > 0 && v < 20){ h = v; store.set('h', h); $('mH').value = h.toFixed(2); if (rec[0] != null && rec[1] != null) showResult(); render(); manual(); }
   closeSheet();
 });
 $('calOk').addEventListener('click', async () => {
@@ -379,7 +486,8 @@ $('calReset').addEventListener('click', () => { off = 0; store.set('off', 0); $(
 
 if (!window.isSecureContext) $('secNote').hidden = false;
 $('mH').value = h.toFixed(2);
-render(); renderHist(); manual();
+$('dIn').value = d;
+reset(); renderHist(); manual();
 }
 </script>
 </body>
