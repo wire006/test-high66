@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0d0f0e">
+<title>地上高メーター</title>
+<style>
+/* VOICE: 測量機器のファインダー。静かで正確、装飾なし
+   IDEA: トランシット（測量器）の接眼レンズ越しの視界
+   PICTURE: 全画面のカメラ映像と十字線、中央に大きな仰角表示
+   COLOUR/TYPE: 墨色・白・測量ポールの朱色を一点。数字は等幅
+   LAYOUT: 上に設定、中央に照準、下に手順と結果のパネル */
+:root{color-scheme:dark;--bg:#0d0f0e;--ink:#f2f1ec;--dim:#a3a69f;--acc:#ff5b2e;--ok:#5fd38a;--panel:rgba(14,16,15,.9);--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow:hidden;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#top{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 14px 8px;background:linear-gradient(rgba(0,0,0,.55),transparent)}
+#top h1{font-size:15px;font-weight:600;margin:0;flex:1;letter-spacing:.02em}
+.chip{padding:0 14px;border-radius:22px;background:rgba(0,0,0,.45);border:1px solid var(--line);font-size:14px;white-space:nowrap}
+#aim{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);display:grid;justify-items:center;pointer-events:none}
+#aim svg{width:150px;height:150px;filter:drop-shadow(0 0 2px rgba(0,0,0,.9));color:#fff;transition:color .2s}
+#aim.stable svg{color:var(--ok)}
+#read{margin-top:6px;text-align:center;text-shadow:0 1px 4px #000}
+#read b{display:block;font-size:46px;line-height:1.05;font-weight:600}
+#read span{font-size:13px;color:#ddd}
+#panel{position:fixed;left:0;right:0;bottom:0;max-height:56vh;overflow-y:auto;background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom) + 14px)}
+.steps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.step{display:flex;justify-content:space-between;align-items:center;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);text-align:left}
+.step span{font-size:14px;color:var(--dim)}
+.step b{font-size:18px;font-weight:600}
+.step.on{border-color:var(--acc);background:rgba(255,91,46,.12)}
+.step.on span{color:var(--ink)}
+#hint{margin:10px 2px;font-size:15px;color:#d8d8d2;min-height:1.5em}
+#hint.warn{color:#ffb199}
+.primary{width:100%;min-height:56px;border-radius:14px;background:var(--acc);color:#fff;font-size:18px;font-weight:700}
+.primary:disabled{opacity:.55}
+.ghost{min-height:48px;border-radius:12px;border:1px solid var(--line);padding:0 16px;background:rgba(255,255,255,.05)}
+#res{margin-top:4px}
+#res .big{font-size:clamp(44px,14vw,64px);font-weight:700;line-height:1;letter-spacing:-.01em}
+#res .big small{font-size:22px;font-weight:600;margin-left:4px}
+#res .sub{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 4px;color:var(--dim);font-size:15px}
+#res .sub b{color:var(--ink);font-weight:600}
+.row{display:flex;gap:8px;margin-top:12px}
+.row>*{flex:1}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{min-height:36px;display:flex;align-items:center;color:var(--dim);font-size:15px;cursor:pointer}
+ol{list-style:none;margin:6px 0;padding:0}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+li b{font-size:18px}
+li .x{grid-row:span 2;min-width:44px;color:var(--dim)}
+li small{color:var(--dim)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+label{display:grid;gap:4px;font-size:13px;color:var(--dim)}
+input[type=number]{font-size:16px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);width:100%;-webkit-user-select:text;user-select:text}
+#mOut{margin-top:8px;font-size:15px}
+#start,#sheet{position:fixed;inset:0;background:var(--bg);overflow-y:auto;padding:calc(env(safe-area-inset-top) + 28px) 22px calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column;gap:14px;z-index:5}
+#sheet{background:rgba(8,9,9,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);justify-content:flex-end;padding-bottom:0}
+#sheet .card{background:#171a18;border-radius:18px 18px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px);display:grid;gap:12px}
+#sheet h2,#start h2{margin:0;font-size:22px;line-height:1.2}
+#start h2{font-size:34px;line-height:1.05;text-wrap:balance}
+#start p,#sheet p{margin:0;color:#cfd0ca;font-size:15px}
+#start .fig{width:100%;max-width:460px;aspect-ratio:16/9;align-self:center}
+#start svg{width:100%;height:100%}
+.note{font-size:13px!important;color:var(--dim)!important}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<video id="vid" playsinline muted autoplay></video>
+
+<header id="top">
+  <h1>地上高メーター</h1>
+  <button class="chip" id="hBtn">カメラ高 <span id="hVal">1.50</span> m</button>
+  <button class="chip" id="calBtn">校正</button>
+</header>
+
+<div id="aim">
+  <svg viewBox="0 0 150 150" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <circle cx="75" cy="75" r="44"/>
+    <path d="M75 6v52M75 92v52M6 75h52M92 75h52"/>
+    <circle cx="75" cy="75" r="2.5" fill="currentColor" stroke="none"/>
+  </svg>
+  <div id="read"><b id="eVal">--.-°</b><span id="eLab">センサー待機中</span></div>
+</div>
+
+<section id="panel">
+  <div class="steps">
+    <button class="step on" id="sB"><span>① 根元 β</span><b id="vB">—</b></button>
+    <button class="step" id="sA"><span>② 対象 α</span><b id="vA">—</b></button>
+  </div>
+  <p id="hint">対象の<b>真下の地面</b>に十字を合わせて記録します</p>
+  <button class="primary" id="cap">根元を記録</button>
+  <div id="res" hidden>
+    <div class="big"><span id="rH">0.00</span><small>m</small></div>
+    <div class="sub"><span>水平距離 <b id="rD">0.0 m</b></span><span>角度±0.5°で <b id="rE">±0.00 m</b></span></div>
+    <div class="row"><button class="ghost" id="save">履歴に保存</button><button class="ghost" id="again">やり直す</button></div>
+  </div>
+  <details id="hist"><summary>履歴（<span id="hN">0</span>件）</summary>
+    <ol id="hList"></ol>
+    <div class="row"><button class="ghost" id="copy">表形式でコピー</button></div>
+  </details>
+  <details><summary>角度を手入力して計算</summary>
+    <div class="grid3">
+      <label>カメラ高 h (m)<input type="number" id="mH" inputmode="decimal" step="0.01" value="1.50"></label>
+      <label>根元の俯角 β (°)<input type="number" id="mB" inputmode="decimal" step="0.1" value="20"></label>
+      <label>対象の仰角 α (°)<input type="number" id="mA" inputmode="decimal" step="0.1" value="35"></label>
+    </div>
+    <div id="mOut"></div>
+  </details>
+</section>
+
+<div id="start">
+  <h2>角度2つで地上高を測る</h2>
+  <div class="fig">
+    <svg viewBox="0 0 320 180" fill="none" font-size="12" font-family="inherit">
+      <line x1="10" y1="160" x2="310" y2="160" stroke="#6d706a" stroke-width="2"/>
+      <line x1="46" y1="160" x2="46" y2="104" stroke="#a3a69f" stroke-width="2"/>
+      <circle cx="46" cy="100" r="5" fill="#ff5b2e"/>
+      <line x1="46" y1="100" x2="262" y2="100" stroke="#6d706a" stroke-dasharray="3 4"/>
+      <line x1="46" y1="100" x2="262" y2="34" stroke="#f2f1ec" stroke-width="1.5"/>
+      <line x1="46" y1="100" x2="262" y2="160" stroke="#f2f1ec" stroke-width="1.5"/>
+      <line x1="262" y1="160" x2="262" y2="34" stroke="#ff5b2e" stroke-width="3"/>
+      <circle cx="262" cy="34" r="5" fill="#ff5b2e"/>
+      <path d="M96 100 A50 50 0 0 0 94 85" stroke="#f2f1ec"/>
+      <path d="M96 100 A50 50 0 0 1 94 113" stroke="#f2f1ec"/>
+      <text x="102" y="92" fill="#f2f1ec">α</text>
+      <text x="102" y="118" fill="#f2f1ec">β</text>
+      <text x="26" y="136" fill="#a3a69f">h</text>
+      <text x="272" y="102" fill="#ff5b2e" font-size="16" font-weight="700">H</text>
+      <text x="150" y="176" fill="#a3a69f">水平距離 D = h / tan β</text>
+    </svg>
+  </div>
+  <p>① 対象の<b>真下の地面</b>（根元）を狙って俯角βを記録 → ② 測りたい点を狙って仰角αを記録。カメラの高さhがわかれば、距離を測らなくても<br><b>H = h × (1 + tan α / tan β)</b> で地上高が出ます。</p>
+  <p class="note">地面が平らで、根元と自分の立ち位置が同じ高さであることが前提です。根元の俯角が10〜45°くらいになる位置から測ると誤差が小さくなります。</p>
+  <p class="note" id="secNote" hidden>このページはHTTPSで開かれていないため、カメラと傾きセンサーが使えません。HTTPSのURLで開いてください。</p>
+  <button class="primary" id="go">カメラとセンサーを許可して開始</button>
+  <button class="ghost" id="manual">手入力だけ使う</button>
+  <p class="note" id="startErr"></p>
+</div>
+
+<div id="sheet" hidden>
+  <div class="card" id="hCard" hidden>
+    <h2>カメラの高さ</h2>
+    <p>構えたときのiPhoneのレンズの地面からの高さ。目の高さより約10cm低いのが目安です。</p>
+    <input type="number" id="hIn" inputmode="decimal" step="0.01" min="0.1" max="10">
+    <div class="row"><button class="ghost" data-close>キャンセル</button><button class="primary" id="hOk">決定</button></div>
+  </div>
+  <div class="card" id="calCard" hidden>
+    <h2>水平の校正</h2>
+    <p>iPhoneの<b>画面側</b>を垂直な壁や柱にぴったり当て、静止した状態で「校正する」を押します。そのときのカメラの向きを0°（水平）とします。</p>
+    <p class="note">現在の補正値：<span id="offVal">0.00</span>°</p>
+    <div class="row"><button class="ghost" id="calReset">リセット</button><button class="primary" id="calOk">校正する</button></div>
+    <button class="ghost" data-close>閉じる</button>
+  </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('hm_' + k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('hm_' + k, JSON.stringify(v)); }catch(e){} }
+};
+const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let h = store.get('h', 1.5), off = store.get('off', 0), hist = store.get('hist', []);
+let buf = [];            // 直近1.5秒の生の仰角 {t,e}
+let stepNow = 'B';       // 'B'=根元, 'A'=対象
+let bRec = null, aRec = null, last = null, busy = false;
+
+// 背面カメラ光軸の仰角：端末z軸の鉛直成分から計算（alpha=方位に依存しない）
+function onOri(ev){
+  if (ev.beta == null) return;
+  const z = Math.max(-1, Math.min(1, -Math.cos(rad(ev.beta)) * Math.cos(rad(ev.gamma || 0))));
+  const t = performance.now();
+  buf.push({ t, e: deg(Math.asin(z)) });
+  while (buf.length && t - buf[0].t > 1500) buf.shift();
+}
+function stats(ms){
+  const t = performance.now(), s = buf.filter(p => t - p.t <= ms).map(p => p.e);
+  if (s.length < 3) return null;
+  const m = s.reduce((a, b) => a + b, 0) / s.length;
+  const sd = Math.sqrt(s.reduce((a, b) => a + (b - m) ** 2, 0) / s.length);
+  return { m, sd, n: s.length };
+}
+const sample = ms => new Promise(r => setTimeout(() => r(stats(ms)), ms));
+
+function calc(hh, a, b){
+  if (!(b > 0) || !(b < 90) || !(a < 90) || !(a > -90) || !(hh > 0)) return null;
+  const D = hh / Math.tan(rad(b));
+  return { H: hh + D * Math.tan(rad(a)), D };
+}
+function errOf(hh, a, b, d){
+  const base = calc(hh, a, b); if (!base) return NaN;
+  let m = 0;
+  for (const da of [-d, 0, d]) for (const db of [-d, 0, d]) {
+    const r = calc(hh, a + da, b + db); if (r) m = Math.max(m, Math.abs(r.H - base.H));
+  }
+  return m;
+}
+const fm = v => Math.abs(v) >= 100 ? v.toFixed(1) : v.toFixed(2);
+
+// ライブ表示
+let lastSeen = 0;
+function loop(){
+  const s = stats(300), s2 = stats(700);
+  if (s){
+    const e = s.m - off;
+    $('eVal').textContent = Math.abs(e).toFixed(1) + '°';
+    $('eLab').textContent = e >= 0 ? '仰角（水平より上）' : '俯角（水平より下）';
+    $('aim').classList.toggle('stable', !!s2 && s2.sd < 0.15);
+    lastSeen = performance.now();
+  } else if (lastSeen && performance.now() - lastSeen > 2000){
+    $('eLab').textContent = 'センサーの値が止まっています';
+  }
+  requestAnimationFrame(loop);
+}
+
+function setHint(t, warn){ $('hint').innerHTML = t; $('hint').classList.toggle('warn', !!warn); }
+function render(){
+  $('hVal').textContent = h.toFixed(2);
+  $('vB').textContent = bRec == null ? '—' : bRec.toFixed(1) + '°';
+  $('vA').textContent = aRec == null ? '—' : aRec.toFixed(1) + '°';
+  $('sB').classList.toggle('on', stepNow === 'B' && !last);
+  $('sA').classList.toggle('on', stepNow === 'A' && !last);
+  $('cap').hidden = !!last;
+  $('res').hidden = !last;
+  if (!busy) $('cap').textContent = stepNow === 'B' ? '根元を記録' : '対象を記録';
+}
+function showResult(){
+  const r = calc(h, aRec, bRec);
+  if (!r){ setHint('計算できない角度です。やり直してください。', true); return; }
+  last = { H: r.H, D: r.D, a: aRec, b: bRec, h, t: Date.now() };
+  $('rH').textContent = fm(r.H);
+  $('rD').textContent = r.D.toFixed(1) + ' m';
+  $('rE').textContent = '±' + fm(errOf(h, aRec, bRec, 0.5)) + ' m';
+  const w = [];
+  if (bRec < 5) w.push('根元の俯角が5°未満です。遠すぎるので近づくと精度が上がります。');
+  if (bRec > 60) w.push('根元の俯角が大きすぎます。少し離れると精度が上がります。');
+  if (aRec > 70) w.push('対象を見上げる角度が急すぎます。少し離れると精度が上がります。');
+  if (r.H < 0) w.push('対象が地面より下と計算されました。狙う順番を確認してください。');
+  setHint(w.length ? w.join('<br>') : '計測完了。カメラ高 ' + h.toFixed(2) + ' m で計算しています。', w.length > 0);
+  render();
+}
+
+async function capture(){
+  if (busy) return;
+  if (!buf.length){ setHint('傾きセンサーの値がありません。手入力で計算してください。', true); return; }
+  busy = true; $('cap').disabled = true; $('cap').textContent = '静止して計測中…';
+  const s = await sample(800);
+  busy = false; $('cap').disabled = false;
+  if (!s){ render(); setHint('値を取得できませんでした。もう一度押してください。', true); return; }
+  const e = s.m - off, shaky = s.sd > 0.4;
+  if (stepNow === 'B'){
+    if (-e < 0.5){ render(); setHint('根元は水平より<b>下</b>を狙ってください（現在 ' + (e >= 0 ? '仰角' : '俯角') + ' ' + Math.abs(e).toFixed(1) + '°）', true); return; }
+    bRec = -e; stepNow = 'A';
+    if (aRec != null){ showResult(); return; }
+    render();
+    setHint((shaky ? '少しブレていました（±' + s.sd.toFixed(1) + '°）。気になれば①を押して撮り直せます。<br>' : '') + '次に、測りたい点に十字を合わせて記録します', shaky);
+  } else {
+    aRec = e;
+    if (bRec == null){ stepNow = 'B'; render(); setHint('次に、対象の<b>真下の地面</b>を記録します'); return; }
+    showResult();
+    if (shaky) setHint('少しブレていました（±' + s.sd.toFixed(1) + '°）。必要なら②を押して撮り直してください。', true);
+  }
+}
+
+function reset(){
+  bRec = aRec = last = null; stepNow = 'B'; render();
+  setHint('対象の<b>真下の地面</b>に十字を合わせて記録します');
+}
+function pick(st){
+  if (busy) return;
+  last = null; stepNow = st;
+  if (st === 'B') bRec = null; else aRec = null;
+  render();
+  setHint(st === 'B' ? '対象の<b>真下の地面</b>に十字を合わせて記録します' : '測りたい点に十字を合わせて記録します');
+}
+
+function renderHist(){
+  $('hN').textContent = hist.length;
+  $('hList').innerHTML = hist.map((r, i) => {
+    const d = new Date(r.t);
+    const ds = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    return '<li><b>' + esc(fm(r.H)) + ' m</b><button class="x" data-i="' + i + '" aria-label="削除">✕</button>' +
+      '<small>' + esc(ds) + ' ・ 距離 ' + esc(r.D.toFixed(1)) + ' m ・ α ' + esc(r.a.toFixed(1)) + '° β ' + esc(r.b.toFixed(1)) + '° h ' + esc(r.h.toFixed(2)) + '</small></li>';
+  }).join('') || '<li><small>まだありません</small></li>';
+}
+
+function manual(){
+  const hh = parseFloat($('mH').value), b = parseFloat($('mB').value), a = parseFloat($('mA').value);
+  const r = calc(hh, a, b);
+  $('mOut').innerHTML = r
+    ? '地上高 <b style="font-size:22px">' + fm(r.H) + ' m</b> ・ 水平距離 ' + r.D.toFixed(1) + ' m ・ ±0.5°で ±' + fm(errOf(hh, a, b, 0.5)) + ' m'
+    : '<span style="color:#ffb199">h &gt; 0、0 &lt; β &lt; 90、−90 &lt; α &lt; 90 で入力してください</span>';
+}
+
+// シート
+function openSheet(which){
+  $('sheet').hidden = false; $('hCard').hidden = which !== 'h'; $('calCard').hidden = which !== 'cal';
+  if (which === 'h'){ $('hIn').value = h.toFixed(2); setTimeout(() => $('hIn').focus(), 50); }
+  $('offVal').textContent = off.toFixed(2);
+}
+const closeSheet = () => { $('sheet').hidden = true; };
+
+async function start(){
+  $('startErr').textContent = '';
+  try{
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
+      const p = await DeviceOrientationEvent.requestPermission();
+      if (p !== 'granted') throw new Error('motion');
+    }
+    window.addEventListener('deviceorientation', onOri);
+  }catch(e){
+    $('startErr').textContent = '傾きセンサーの使用が許可されませんでした。Safariを完全に閉じて開き直すと、もう一度確認が出ます。';
+    return;
+  }
+  let camOk = true;
+  try{
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    $('vid').srcObject = s; await $('vid').play();
+  }catch(e){ camOk = false; }
+  try{ if (navigator.wakeLock) await navigator.wakeLock.request('screen'); }catch(e){}
+  $('start').hidden = true;
+  requestAnimationFrame(loop);
+  if (!camOk) setHint('カメラを使えませんでした。設定 › Safari › カメラ を確認してください。角度の計測は続けられます。', true);
+  setTimeout(() => { if (!buf.length) setHint('傾きセンサーの値が届いていません。iPhoneのSafariで開いているか確認してください。', true); }, 1500);
+}
+
+$('go').addEventListener('click', start);
+$('manual').addEventListener('click', () => { $('start').hidden = true; $('hist').open = false; document.querySelectorAll('details')[1].open = true; manual(); });
+$('cap').addEventListener('click', capture);
+$('sB').addEventListener('click', () => pick('B'));
+$('sA').addEventListener('click', () => pick('A'));
+$('again').addEventListener('click', reset);
+$('save').addEventListener('click', () => {
+  if (!last) return;
+  hist.unshift(last); hist = hist.slice(0, 50); store.set('hist', hist); renderHist();
+  $('save').textContent = '保存しました'; setTimeout(() => { $('save').textContent = '履歴に保存'; }, 1200);
+});
+$('hList').addEventListener('click', e => {
+  const b = e.target.closest('.x'); if (!b) return;
+  hist.splice(+b.dataset.i, 1); store.set('hist', hist); renderHist();
+});
+$('copy').addEventListener('click', async () => {
+  const rows = ['日時\t地上高(m)\t水平距離(m)\tα(°)\tβ(°)\th(m)'].concat(hist.map(r =>
+    [new Date(r.t).toLocaleString('ja-JP'), r.H.toFixed(2), r.D.toFixed(2), r.a.toFixed(2), r.b.toFixed(2), r.h.toFixed(2)].join('\t')));
+  try{ await navigator.clipboard.writeText(rows.join('\n')); $('copy').textContent = 'コピーしました'; }
+  catch(e){ $('copy').textContent = 'コピーできませんでした'; }
+  setTimeout(() => { $('copy').textContent = '表形式でコピー'; }, 1500);
+});
+['mH', 'mB', 'mA'].forEach(id => $(id).addEventListener('input', manual));
+$('hBtn').addEventListener('click', () => openSheet('h'));
+$('calBtn').addEventListener('click', () => openSheet('cal'));
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet') || e.target.hasAttribute('data-close')) closeSheet(); });
+$('hOk').addEventListener('click', () => {
+  const v = parseFloat($('hIn').value);
+  if (v > 0 && v < 20){ h = v; store.set('h', h); $('mH').value = h.toFixed(2); if (bRec != null && aRec != null) showResult(); render(); manual(); }
+  closeSheet();
+});
+$('calOk').addEventListener('click', async () => {
+  $('calOk').disabled = true; $('calOk').textContent = '計測中…';
+  const s = await sample(1200);
+  $('calOk').disabled = false; $('calOk').textContent = '校正する';
+  if (!s){ $('offVal').textContent = '値を取得できません'; return; }
+  if (Math.abs(s.m) > 10){ $('offVal').textContent = off.toFixed(2) + '（ずれが10°を超えたため中止。壁に当て直してください）'; return; }
+  off = s.m; store.set('off', off); $('offVal').textContent = off.toFixed(2) + '（ブレ ±' + s.sd.toFixed(2) + '°）';
+});
+$('calReset').addEventListener('click', () => { off = 0; store.set('off', 0); $('offVal').textContent = '0.00'; });
+
+if (!window.isSecureContext) $('secNote').hidden = false;
+$('mH').value = h.toFixed(2);
+render(); renderHist(); manual();
+}
+</script>
+</body>
+</html>
